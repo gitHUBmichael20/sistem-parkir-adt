@@ -3,7 +3,9 @@
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\ExitController;
+use App\Services\MidtransService;
 use Illuminate\Support\Facades\Route;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 // Home page — choose Customer, Exit, or Admin
 Route::get('/', function () {
@@ -38,4 +40,36 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/tickets', [AdminController::class, 'tickets'])->name('tickets');
     Route::get('/tickets/{code}', [AdminController::class, 'showTicket'])->name('tickets.show');
     Route::delete('/tickets/{code}', [AdminController::class, 'destroy'])->name('tickets.destroy');
+});
+
+Route::get('/test-qris', function () {
+    $service = app(\App\Services\MidtransService::class);
+    
+    $ticket = \App\Models\ParkingTicket::first();
+    
+    if (!$ticket) {
+        return "ParkingTicket masih kosong. Buat dulu satu ticket testing.";
+    }
+
+    try {
+        $result = $service->createQrisCharge($ticket, 10000);
+
+        $qrString = $result['qr_string'] ?? null;
+
+        if (!$qrString) {
+            return "qr_string tidak ditemukan dari Midtrans";
+        }
+
+        // Generate QR Code sebagai SVG (tidak butuh imagick)
+        $qrSvg = \SimpleSoftwareIO\QrCode\Facades\QrCode::size(400)
+                    ->margin(10)
+                    ->generate($qrString);
+
+        return response($qrSvg)
+                    ->header('Content-Type', 'image/svg+xml')
+                    ->header('Content-Disposition', 'inline; filename="qris-' . $result['order_id'] . '.svg"');
+
+    } catch (\Exception $e) {
+        return "Error: " . $e->getMessage();
+    }
 });
