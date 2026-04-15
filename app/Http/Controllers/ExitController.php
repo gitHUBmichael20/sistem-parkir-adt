@@ -40,7 +40,19 @@ class ExitController extends Controller
 
         $exitTime        = now();
         $durationMinutes = (int) $ticket->entry_time->diffInMinutes($exitTime);
-        $amount          = ParkingTicket::calculatePrice($durationMinutes);
+
+        // Allow optional override amount (e.g., for quick fixed-price QRIS)
+        $requestedAmount = $request->input('amount');
+        if ($requestedAmount !== null) {
+            $requestedAmount = (int) $requestedAmount;
+            // basic validation: positive and reasonable
+            if ($requestedAmount <= 0) {
+                return response()->json(['error' => 'Amount tidak valid.'], 422);
+            }
+            $amount = $requestedAmount;
+        } else {
+            $amount = ParkingTicket::calculatePrice($durationMinutes);
+        }
 
         // Create QRIS charge
         try {

@@ -69,15 +69,23 @@ class MidtransService
         ];
 
         $response = Http::withBasicAuth($this->serverKey, '')
+            ->withHeaders(["Accept" => "application/json", "Content-Type" => "application/json"])
             ->post("{$this->baseUrl}/charge", $payload);
 
         if (!$response->successful()) {
+            $body = $response->body();
             Log::error('Midtrans charge failed', [
                 'status'   => $response->status(),
-                'body'     => $response->body(),
+                'body'     => $body,
                 'order_id' => $orderId,
             ]);
-            throw new \Exception('Gagal membuat transaksi QRIS: ' . $response->body());
+
+            // Provide a clearer message for authentication issues
+            if ($response->status() === 401) {
+                throw new \Exception('Unauthorized (401) dari Midtrans: periksa MIDTRANS_SERVER_KEY dan apakah mode sandbox/production sesuai. Response: ' . $body);
+            }
+
+            throw new \Exception('Gagal membuat transaksi QRIS: ' . $body);
         }
 
         $data = $response->json();
