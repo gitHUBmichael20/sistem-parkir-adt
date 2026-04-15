@@ -15,10 +15,16 @@ class MidtransService
 
     public function __construct()
     {
-        $this->serverKey    = config('services.midtrans.server_key');
-        $this->clientKey    = config('services.midtrans.client_key');
-        $this->isProduction = (bool) config('services.midtrans.is_production', false);
-        $this->baseUrl      = $this->isProduction
+        $this->serverKey = trim((string) config('services.midtrans.server_key'));
+        $this->clientKey = trim((string) config('services.midtrans.client_key'));
+
+        // Use FILTER_VALIDATE_BOOLEAN to correctly interpret string 'false' from env files
+        $this->isProduction = (bool) filter_var(
+            config('services.midtrans.is_production', false),
+            FILTER_VALIDATE_BOOLEAN
+        );
+
+        $this->baseUrl = $this->isProduction
             ? 'https://api.midtrans.com/v2'
             : 'https://api.sandbox.midtrans.com/v2';
     }
