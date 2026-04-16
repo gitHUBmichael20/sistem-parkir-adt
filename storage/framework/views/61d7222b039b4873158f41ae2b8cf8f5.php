@@ -293,11 +293,13 @@
     </style>
 </head>
 <body>
+    <?php if (! (request()->boolean('print_only'))): ?>
     <div class="screen-header">
         <a href="<?php echo e(route('customer.index')); ?>">← Kembali</a>
         <span class="logo">PARKIR</span>
         <a href="<?php echo e(route('home')); ?>">Home</a>
     </div>
+    <?php endif; ?>
 
     <div class="ticket" id="printTicket">
         <div class="ticket-header">
@@ -329,8 +331,10 @@
         </div>
     </div>
 
+    <?php if (! (request()->boolean('print_only'))): ?>
     <button class="print-btn" onclick="window.print()">🖨 Cetak Tiket</button>
     <a href="<?php echo e(route('customer.index')); ?>" class="new-ticket-link">+ Tiket Baru</a>
+    <?php endif; ?>
 
     <script>
         new QRCode(document.getElementById("qrcode"), {

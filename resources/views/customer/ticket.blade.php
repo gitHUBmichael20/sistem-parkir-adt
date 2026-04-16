@@ -293,11 +293,13 @@
     </style>
 </head>
 <body>
+    @unless(request()->boolean('print_only'))
     <div class="screen-header">
         <a href="{{ route('customer.index') }}">← Kembali</a>
         <span class="logo">PARKIR</span>
         <a href="{{ route('home') }}">Home</a>
     </div>
+    @endunless
 
     <div class="ticket" id="printTicket">
         <div class="ticket-header">
@@ -329,8 +331,10 @@
         </div>
     </div>
 
+    @unless(request()->boolean('print_only'))
     <button class="print-btn" onclick="window.print()">🖨 Cetak Tiket</button>
     <a href="{{ route('customer.index') }}" class="new-ticket-link">+ Tiket Baru</a>
+    @endunless
 
     <script>
         new QRCode(document.getElementById("qrcode"), {

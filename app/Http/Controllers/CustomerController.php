@@ -16,7 +16,9 @@ class CustomerController extends Controller
     }
 
     /**
-     * Generate a new ticket, save to DB, redirect to print view.
+     * Generate a new ticket, save to DB.
+     * Returns JSON when called via AJAX (Accept: application/json),
+     * otherwise redirects to print view (backward compatible).
      */
     public function createTicket(Request $request)
     {
@@ -25,6 +27,10 @@ class CustomerController extends Controller
             'entry_time' => now(),
             'status'     => 'active',
         ]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['code' => $ticket->code]);
+        }
 
         return redirect()->route('customer.ticket', $ticket->code);
     }

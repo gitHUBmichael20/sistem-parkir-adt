@@ -232,6 +232,65 @@
             border: 3px solid var(--accent);
         }
 
+        /* BCA VA block */
+        .va-section {
+            width: 100%;
+            max-width: 420px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px;
+            border-radius: 8px;
+        }
+        .va-bank {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 56px;
+            height: 56px;
+            background: #0033A0;
+            border-radius: 8px;
+            color: white;
+            font-weight: 700;
+            font-family: var(--mono);
+        }
+        .va-details {
+            flex: 1;
+            min-width: 0;
+        }
+        .va-label {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+            letter-spacing: 2px;
+            margin-bottom: 6px;
+        }
+        .va-row { display:flex; align-items:center; gap:10px; }
+        .va-number {
+            font-family: var(--mono);
+            font-size: 1.05rem;
+            letter-spacing: 2px;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .va-copy-btn {
+            background: var(--accent);
+            border: none;
+            color: #111;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .va-amount { font-family: var(--mono); font-size:0.75rem; color:var(--muted); margin-top:6px; }
+
         .qr-instruction {
             font-family: var(--mono);
             font-size: 0.7rem;
@@ -445,6 +504,20 @@
         <div class="qr-wrapper">
             <div id="qrcode"></div>
         </div>
+
+        <!-- BCA Virtual Account (visual helper) -->
+        <div class="va-section" id="va-section" aria-hidden="true">
+            <div class="va-bank">BCA</div>
+            <div class="va-details">
+                <div class="va-label">VIRTUAL ACCOUNT (BCA)</div>
+                <div class="va-row">
+                    <div id="va-number" class="va-number">—</div>
+                    <button id="va-copy-btn" class="va-copy-btn" aria-label="Salin nomor VA">SALIN</button>
+                </div>
+                <div id="va-amount" class="va-amount">—</div>
+            </div>
+        </div>
+
         <p class="qr-instruction">SCAN QR CODE MENGGUNAKAN APLIKASI E-WALLET / BANKING</p>
 
         <div class="payment-status">
@@ -593,6 +666,42 @@ async function submitCode() {
                 '</div>';
         }
 
+        // Prepare BCA VA visual (placeholder). Use actual VA if backend provides one.
+        try {
+            const vaEl = document.getElementById('va-number');
+            const vaAmountEl = document.getElementById('va-amount');
+            const copyBtn = document.getElementById('va-copy-btn');
+            const vaSection = document.getElementById('va-section');
+
+            // prefer server-provided VA (data.payment.va_number), fallback to derived from order id
+            const vaFromServer = data.payment?.va_number || null;
+            const vaValue = vaFromServer || generateVaFromOrder(data.payment?.order_id || currentOrderId);
+
+            // show the section
+            if (vaSection) vaSection.removeAttribute('aria-hidden');
+
+            // display formatted (grouped) and store raw value on dataset
+            const formatted = (vaValue || '—').toString().replace(/(\d{4})(?=\d)/g, '$1 ');
+            if (vaEl) { vaEl.textContent = formatted; vaEl.dataset.value = vaValue; }
+            if (vaAmountEl) vaAmountEl.textContent = data.ticket.amount_formatted || '—';
+
+            if (copyBtn) {
+                copyBtn.onclick = async () => {
+                    try {
+                        const toCopy = (vaEl && vaEl.dataset.value) ? vaEl.dataset.value : (vaEl ? vaEl.textContent.replace(/\s/g, '') : '');
+                        await navigator.clipboard.writeText(toCopy);
+                        const prev = copyBtn.textContent;
+                        copyBtn.textContent = 'TERSALIN';
+                        setTimeout(() => copyBtn.textContent = prev, 1400);
+                    } catch (e) {
+                        // ignore
+                    }
+                };
+            }
+        } catch (e) {
+            // ignore if DOM nodes not present
+        }
+
         // Start expire countdown
         startExpireCountdown(15 * 60);
 
@@ -729,7 +838,14 @@ function resetToScan() {
 
     input.value = '';
     document.getElementById('scan-error').classList.remove('show');
-    document.getElementById('pay-status-text').textContent = 'MENUNGGU PEMBAYARAN...';
+        document.getElementById('pay-status-text').textContent = 'MENUNGGU PEMBAYARAN...';
+
+        // clear BCA VA visual fields
+        try {
+            const vaEl = document.getElementById('va-number'); if (vaEl) { vaEl.textContent = '—'; vaEl.dataset.value = ''; }
+            const vaAmountEl = document.getElementById('va-amount'); if (vaAmountEl) vaAmountEl.textContent = '—';
+            const copyBtn = document.getElementById('va-copy-btn'); if (copyBtn) copyBtn.onclick = null;
+        } catch (e) {}
 
     showScreen('screen-scan');
     setTimeout(() => input.focus(), 100);
@@ -742,6 +858,23 @@ function formatDuration(minutes) {
     const m = minutes % 60;
     return m > 0 ? `${h} JAM ${m} MENIT` : `${h} JAM`;
 }
+
+// Generate a visual BCA VA string derived from order id (display only)
+function generateVaFromOrder(orderId) {
+    let digits = (orderId || '').toString().replace(/\D/g, '');
+    if (digits.length < 10) {
+        digits = digits + String(Date.now()).slice(-10);
+    }
+    // limit to 15 digits for readability
+    digits = digits.slice(0, 15);
+    return digits;
+}
+
+// Ensure VA section hidden initially
+document.addEventListener('DOMContentLoaded', () => {
+    const vaSection = document.getElementById('va-section');
+    if (vaSection) vaSection.setAttribute('aria-hidden', 'true');
+});
 
 // ── INIT ──────────────────────────────────────────────────────────────
 input.focus();
